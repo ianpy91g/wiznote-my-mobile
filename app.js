@@ -53,6 +53,84 @@ const state = {
   refreshing: false,
 };
 
+// 寬螢幕使用列表／內容雙欄，手機則沿用單欄與瀏覽器返回手勢。
+const splitView = matchMedia('(min-width: 900px)');
+let wideMode = splitView.matches;
+let listObserver;
+const readingY = () => wideMode ? $('note-pane').scrollTop : scrollY;
+const readingHeight = () => wideMode ? $('note-pane').clientHeight : innerHeight;
+const readingContentHeight = () => wideMode ? $('note-pane').scrollHeight : document.documentElement.scrollHeight;
+const scrollReading = (top) => wideMode ? $('note-pane').scrollTo({ top }) : scrollTo({ top });
+const listY = () => wideMode ? $('list-scroll').scrollTop : scrollY;
+const scrollList = (top) => wideMode ? $('list-scroll').scrollTo({ top }) : scrollTo({ top });
+
+function paintSelection() {
+  for (const row of $('list').querySelectorAll('.row')) {
+    const selected = row.dataset.id === state.current?.id;
+    row.classList.toggle('active', selected);
+    row.setAttribute('aria-selected', String(selected));
+  }
+}
+
+function observeList() {
+  listObserver?.disconnect();
+  listObserver = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting && state.rendered < state.shown.length) appendRows();
+  }, { root: wideMode ? $('list-scroll') : null, rootMargin: '400px' });
+  listObserver.observe($('sentinel'));
+}
+
+function syncLayout() {
+  if (!state.ready) return;
+  const changed = wideMode !== splitView.matches;
+  wideMode = splitView.matches;
+  document.body.classList.toggle('wide-layout', wideMode);
+  document.body.classList.toggle('reading-note', !!state.current);
+  $('workspace').hidden = false;
+  $('site-header').hidden = !wideMode && !!state.current;
+  $('home-view').hidden = !wideMode && !!state.current;
+  $('note-pane').hidden = !wideMode && !state.current;
+  $('note-empty').hidden = !!state.current;
+  $('note-view').hidden = !state.current;
+  if (changed || !listObserver) observeList();
+  paintSelection();
+  updateJump();
+}
+
+function bindResizer() {
+  const handle = $('pane-resizer');
+  const setWidth = (width, remember = false) => {
+    const value = Math.round(Math.max(260, Math.min(innerWidth * .5, width)));
+    document.documentElement.style.setProperty('--list-width', `${value}px`);
+    handle.setAttribute('aria-valuenow', String(value));
+    handle.setAttribute('aria-valuemin', '260');
+    handle.setAttribute('aria-valuemax', String(Math.round(innerWidth * .5)));
+    if (remember) pref('wiznote-list-width', String(value));
+  };
+  const saved = Number(pref('wiznote-list-width'));
+  if (saved > 0) setWidth(saved);
+  handle.onpointerdown = (e) => {
+    if (!wideMode || e.button !== 0) return;
+    e.preventDefault(); handle.setPointerCapture(e.pointerId);
+    document.body.classList.add('resizing-panes');
+  };
+  handle.onpointermove = (e) => {
+    if (handle.hasPointerCapture(e.pointerId)) setWidth(e.clientX - $('workspace').getBoundingClientRect().left);
+  };
+  handle.onpointerup = (e) => {
+    if (!handle.hasPointerCapture(e.pointerId)) return;
+    setWidth($('home-view').getBoundingClientRect().width, true);
+    handle.releasePointerCapture(e.pointerId);
+  };
+  handle.onlostpointercapture = () => document.body.classList.remove('resizing-panes');
+  handle.ondblclick = () => setWidth(innerWidth * .34, true);
+  handle.onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(e.key)) return;
+    e.preventDefault();
+    setWidth(e.key === 'Home' ? innerWidth * .34 : $('home-view').getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -20 : 20), true);
+  };
+}
+
 // ---- 手機儲存 ----
 
 function pref(key, value) {
@@ -456,6 +534,9 @@ function noteRow(n) {
     el('div', { className: 's', textContent: n.s }),
     el('div', { className: 'm' }, el('span', { className: 'f', textContent: n.f }), el('span', { className: 'd', textContent: fmtDate(state.sort === 'c' ? n.c : n.m) })));
   row.dataset.id = n.id;
+  row.setAttribute('role', 'option');
+  row.classList.toggle('active', n.id === state.current?.id);
+  row.setAttribute('aria-selected', String(n.id === state.current?.id));
   row.onclick = () => openNote(n.id);
   return row;
 }
@@ -498,6 +579,11 @@ function renderFolders() {
 }
 
 function renderHome() {
+  const key = JSON.stringify([state.tab, state.folder, state.query, state.sort, state.order]);
+  const keep = wideMode && state.listKey === key;
+  const previousY = keep ? listY() : 0;
+  const previousCount = keep ? state.rendered : PAGE;
+  state.listKey = key;
   for (const t of document.querySelectorAll('.tab')) {
     t.classList.toggle('on', t.dataset.tab === state.tab);
     t.setAttribute('aria-selected', String(t.dataset.tab === state.tab));
@@ -514,6 +600,7 @@ function renderHome() {
   $('list').replaceChildren();
   $('count').textContent = topLevel ? '' : `${state.shown.length} 篇`;
   appendRows();
+  while (state.rendered < Math.min(previousCount, state.shown.length)) appendRows();
   if (!state.shown.length && !topLevel) {
     let text = '沒有符合的筆記。';
     if (!state.notes.length) text = '正在等待筆記清單…';
@@ -521,6 +608,7 @@ function renderHome() {
     $('list').append(el('div', { className: 'empty', textContent: text }));
   }
   renderSearchButton();
+  if (wideMode) scrollList(previousY);
 }
 
 function renderSearchButton() {
@@ -555,16 +643,17 @@ function setTab(tab) {
   state.tab = tab;
   state.folder = '';
   pref('wiznote-tab', tab);
-  history.replaceState({ view: 'home' }, '');
+  history.replaceState(wideMode && state.current ? { view: 'note', id: state.current.id, folder: '' } : { view: 'home' }, '');
   renderHome();
-  scrollTo(0, 0);
+  scrollList(0);
 }
 
 function openFolder(path) {
   state.folder = path;
-  history.pushState({ view: 'home', folder: path }, '');
+  if (wideMode) history.replaceState({ view: state.current ? 'note' : 'home', id: state.current?.id, folder: path }, '');
+  else history.pushState({ view: 'home', folder: path }, '');
   renderHome();
-  scrollTo(0, 0);
+  scrollList(0);
 }
 
 // ---- 閱讀畫面 ----
@@ -749,8 +838,7 @@ async function showNote(n) {
   state.currentSaved = null;
   $('note-edit').disabled = true;
   $('note-edit').hidden = !!n.r;
-  $('home-view').hidden = true;
-  $('note-view').hidden = false;
+  syncLayout();
   $('note-title').textContent = n.t;
   renderNoteFav(n);
   $('note-meta').textContent = [n.f, `建立 ${fmtDate(n.c)}`, `修改 ${fmtDate(n.m)}`].filter(Boolean).join('　');
@@ -759,7 +847,7 @@ async function showNote(n) {
   renderActions(n, null);
   state.posReady = '';
   renderNav([]);
-  scrollTo(0, 0);
+  scrollReading(0);
 
   let saved = await kvGet(`note:${n.d}`);
   let stale = false;
@@ -797,7 +885,7 @@ async function showNote(n) {
   const restored = restorePosition(n.id);
   await resolveImages(saved, n.id);
   // 圖片載入後高度會變；使用者還沒動過就再對一次位置
-  if (restored && state.current?.id === n.id && scrollY === restored.at) restorePosition(n.id, false);
+  if (restored && state.current?.id === n.id && readingY() === restored.at) restorePosition(n.id, false);
   if (state.current?.id === n.id) updateJump();
 }
 
@@ -849,7 +937,7 @@ function renderNav(questions) {
 
 // 文章超過約兩個畫面才顯示到頂端／到底部
 function updateJump() {
-  const long = !$('note-view').hidden && !state.editing && document.documentElement.scrollHeight > innerHeight * 2.2;
+  const long = !$('note-view').hidden && !state.editing && readingContentHeight() > readingHeight() * 2.2;
   $('jump').hidden = !long;
 }
 
@@ -875,7 +963,8 @@ function openToc() {
 // 畫面上方最接近的那一題
 function currentQuestion() {
   let cur = 0;
-  state.questions.forEach((q, i) => { if (q.el.getBoundingClientRect().top < 120) cur = i; });
+  const offset = wideMode ? $('note-pane').getBoundingClientRect().top : 0;
+  state.questions.forEach((q, i) => { if (q.el.getBoundingClientRect().top < offset + 120) cur = i; });
   return cur;
 }
 
@@ -892,8 +981,8 @@ function savePosition() {
   const n = state.current;
   if (!n || state.posReady !== n.id || state.editing) return;
   const all = positions();
-  if (scrollY < innerHeight) delete all[n.id];
-  else all[n.id] = { y: Math.round(scrollY), t: Date.now() };
+  if (readingY() < readingHeight()) delete all[n.id];
+  else all[n.id] = { y: Math.round(readingY()), t: Date.now() };
   // 只留最近看過的幾百篇
   const keys = Object.keys(all);
   if (keys.length > POS_KEEP) keys.sort((a, b) => all[a].t - all[b].t).slice(0, keys.length - POS_KEEP).forEach((k) => delete all[k]);
@@ -903,10 +992,10 @@ function savePosition() {
 function restorePosition(id, announce = true) {
   state.posReady = id;
   const p = positions()[id];
-  if (!p || p.y >= document.documentElement.scrollHeight) return null;
-  scrollTo(0, p.y);
+  if (!p || p.y >= readingContentHeight()) return null;
+  scrollReading(p.y);
   if (announce) toast('從上次看到的地方繼續', 2000);
-  return { at: scrollY };
+  return { at: readingY() };
 }
 
 function renderNoteFav(n) {
@@ -938,7 +1027,7 @@ async function trashCurrentNote() {
 
 // ---- 修改內文 ----
 
-const editDirty = () => !!state.editing && MobileRichEditor.dirty();
+const editDirty = () => !!state.editing && !state.editing.loading && MobileRichEditor.dirty();
 
 function editDialog(title, fields, collect) {
   return new Promise((resolve) => {
@@ -982,9 +1071,14 @@ async function startEdit() {
   if (!n || !saved || n.r || state.editing) return;
   const text = noteBody(n, saved);
   $('note-edit').disabled = true;
+  let editing;
   try {
-    state.editing = { id: n.id, base: await sha256(text) };
+    const base = await sha256(text);
+    if (state.current?.id !== n.id) return;
+    state.editing = editing = { id: n.id, base, loading: true };
     setEditMode(true);
+    $('edit-save').disabled = true;
+    $('edit-workspace').inert = true;
     await MobileRichEditor.begin(text, saved, {
       imageBlob, onError: (message) => toast(message, 6000),
       tableDialog: () => editDialog('插入表格', [
@@ -1006,9 +1100,17 @@ async function startEdit() {
         }
       }),
     });
-    scrollTo(0, 0);
+    if (state.editing !== editing) return;
+    editing.loading = false;
+    scrollReading(0);
   } catch (e) { exitEdit(); toast(`無法開啟編輯：${e.message}`, 6000); }
-  finally { $('note-edit').disabled = false; }
+  finally {
+    if (!state.editing || state.editing === editing) {
+      $('note-edit').disabled = false;
+      $('edit-save').disabled = false;
+      $('edit-workspace').inert = false;
+    }
+  }
 }
 
 function exitEdit() {
@@ -1025,7 +1127,7 @@ function cancelEdit() {
 
 async function saveEdit() {
   const e = state.editing;
-  if (!e || e.saving) return;
+  if (!e || e.loading || e.saving) return;
   e.saving = true;
   $('edit-save').disabled = true; $('edit-cancel').disabled = true;
   try {
@@ -1042,12 +1144,22 @@ async function saveEdit() {
   finally { e.saving = false; $('edit-save').disabled = false; $('edit-cancel').disabled = false; }
 }
 
-function openNote(id) {
+async function openNote(id) {
   const n = state.byId.get(id);
   if (!n) return;
-  state.listScroll = scrollY;
-  history.pushState({ view: 'note', id, folder: state.folder }, '');
-  showNote(n);
+  if (state.current?.id === id) return;
+  if (state.editing) {
+    if (state.editing.loading) { toast('正在準備編輯內容，請稍候'); return; }
+    if (state.editing.saving) return;
+    await saveEdit();
+    if (state.editing) return;
+  }
+  savePosition();
+  state.listScroll = listY();
+  const next = { view: 'note', id, folder: state.folder };
+  if (wideMode && state.current) history.replaceState(next, '');
+  else history.pushState(next, '');
+  await showNote(n);
 }
 
 function closeNoteView() {
@@ -1058,8 +1170,7 @@ function closeNoteView() {
   $('jump').hidden = true;
   $('toc').hidden = true;
   $('note-body').replaceChildren();
-  $('note-view').hidden = true;
-  $('home-view').hidden = false;
+  syncLayout();
 }
 
 // 用瀏覽器的上一頁處理返回，iPhone 邊緣滑動也能回去
@@ -1083,7 +1194,7 @@ window.addEventListener('popstate', (e) => {
     state.folder = s.folder || '';
     renderHome();
   }
-  scrollTo(0, wasNote ? state.listScroll || 0 : 0);
+  scrollList(wasNote ? state.listScroll || 0 : 0);
 });
 
 // ---- 設定 ----
@@ -1108,6 +1219,8 @@ async function rememberAccount() {
 }
 
 function bindEvents() {
+  bindResizer();
+  splitView.addEventListener('change', syncLayout);
   $('login').onclick = login;
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => setTab(t.dataset.tab);
   $('note-back').onclick = () => history.back();
@@ -1117,20 +1230,22 @@ function bindEvents() {
   $('note-toc').onclick = openToc;
   $('toc-close').onclick = () => { $('toc').hidden = true; };
   $('toc').onclick = (e) => { if (e.target === $('toc')) $('toc').hidden = true; };
-  $('jump-top').onclick = () => scrollTo({ top: 0 });
-  $('jump-bottom').onclick = () => scrollTo({ top: document.documentElement.scrollHeight });
+  $('jump-top').onclick = () => scrollReading(0);
+  $('jump-bottom').onclick = () => scrollReading(readingContentHeight());
   let posTimer;
-  addEventListener('scroll', () => {
+  const rememberPosition = () => {
     clearTimeout(posTimer);
     posTimer = setTimeout(savePosition, 400);
-  }, { passive: true });
+  };
+  addEventListener('scroll', rememberPosition, { passive: true });
+  $('note-pane').addEventListener('scroll', rememberPosition, { passive: true });
   addEventListener('resize', updateJump);
   // App 切到背景時也記一下
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
   $('edit-cancel').onclick = cancelEdit;
   $('edit-save').onclick = saveEdit;
   window.addEventListener('beforeunload', (e) => { if (editDirty()) e.preventDefault(); });
-  $('folder-back').onclick = () => history.back();
+  $('folder-back').onclick = () => wideMode ? openFolder(state.folder.split('/').slice(0, -1).join('/')) : history.back();
   $('settings').onclick = openSheet;
   $('sheet-close').onclick = () => { $('sheet').hidden = true; };
   $('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').hidden = true; };
@@ -1173,9 +1288,6 @@ function bindEvents() {
     pref('wiznote-order', state.order);
     renderHome();
   };
-  new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting && state.rendered < state.shown.length) appendRows();
-  }, { rootMargin: '400px' }).observe($('sentinel'));
   // 回到 App 時檢查更新
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !state.current) refreshIndex();
@@ -1202,7 +1314,8 @@ async function start() {
     if (oauthError) toast(oauthError, 6000);
     return;
   }
-  $('home-view').hidden = false;
+  state.ready = true;
+  syncLayout();
   history.replaceState({ view: 'home' }, '');
   renderHome();
   if (oauthError) toast(oauthError, 6000);

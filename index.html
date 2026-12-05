@@ -10,9 +10,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src https://www.googleapis.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="vendor/editor.css?v=20261205-2">
-<link rel="stylesheet" href="vendor/editor-dark.css?v=20261205-2">
-<link rel="stylesheet" href="style.css?v=20261205-2">
+<link rel="stylesheet" href="vendor/editor.css?v=20261205-3">
+<link rel="stylesheet" href="vendor/editor-dark.css?v=20261205-3">
+<link rel="stylesheet" href="style.css?v=20261205-3">
 <title>WizNote My</title>
 </head>
 <body>
@@ -23,19 +23,23 @@
   <button id="login" class="primary" type="button">登入 Google</button>
 </div>
 
-<div id="home-view" hidden>
+<header id="site-header" hidden>
+  <div class="site-brand"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg><span>WizNote My</span></div>
+  <nav class="tabs" role="tablist" aria-label="文章分類">
+    <button class="tab" type="button" role="tab" data-tab="all">全部文章</button>
+    <button class="tab" type="button" role="tab" data-tab="fav">我的最愛</button>
+    <button class="tab" type="button" role="tab" data-tab="folders">分類</button>
+  </nav>
+  <button id="settings" class="icon" type="button" aria-label="設定"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
+</header>
+<div id="workspace" hidden>
+<section id="home-view" aria-label="文章列表" hidden>
   <header class="bar">
     <div class="bar-row">
       <button id="folder-back" class="icon" type="button" aria-label="回上一層" hidden>‹</button>
       <h1 id="home-title">全部筆記</h1>
-      <button id="settings" class="icon" type="button" aria-label="設定">⚙︎</button>
     </div>
     <input id="search" type="search" placeholder="搜尋標題與摘要" aria-label="搜尋" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="tabs" role="tablist">
-      <button class="tab" type="button" role="tab" data-tab="all">全部</button>
-      <button class="tab" type="button" role="tab" data-tab="fav">♥ 最愛</button>
-      <button class="tab" type="button" role="tab" data-tab="folders">分類</button>
-    </div>
     <div id="banner" class="banner" hidden></div>
   </header>
   <div class="sortbar">
@@ -47,21 +51,26 @@
     </select>
     <button id="order" type="button"></button>
   </div>
+  <div id="list-scroll">
   <div id="folders" hidden></div>
   <button id="search-full" class="wide" type="button" hidden></button>
-  <div id="list"></div>
+  <div id="list" role="listbox" aria-label="文章"></div>
   <div id="sentinel"></div>
-</div>
+  </div>
+</section>
+<div id="pane-resizer" role="separator" aria-orientation="vertical" aria-label="調整文章列表寬度" tabindex="0" title="拖曳調整欄寬，雙擊還原"></div>
+<main id="note-pane" aria-label="文章內容" hidden>
+<div id="note-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="6" width="26" height="36" rx="3"/><path d="M17 15h14M17 22h14M17 29h9"/></svg><h2>選擇左側文章開始閱讀</h2><p>文章內容會顯示在這裡</p></div>
 
 <div id="note-view" hidden>
   <header class="bar">
     <div class="bar-row">
       <button id="note-back" class="icon" type="button" aria-label="返回">‹</button>
       <h1 id="note-title"></h1>
-      <button id="note-toc" class="icon" type="button" aria-label="問題目錄" hidden>☰</button>
+      <button id="note-toc" class="icon" type="button" aria-label="問題目錄" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
       <button id="note-fav" class="icon fav-toggle" type="button" aria-label="加入我的最愛">♡</button>
-      <button id="note-edit" class="icon" type="button" aria-label="修改內文" disabled>✎</button>
-      <button id="note-trash" class="icon" type="button" aria-label="刪除">🗑</button>
+      <button id="note-edit" class="icon" type="button" aria-label="修改內文" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6zM14 5l5 5"/></svg></button>
+      <button id="note-trash" class="icon" type="button" aria-label="刪除"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
       <button id="edit-cancel" class="text-btn" type="button" hidden>取消</button>
       <button id="edit-save" class="text-btn primary" type="button" hidden>儲存</button>
     </div>
@@ -78,6 +87,8 @@
       <div id="edit-count" class="muted"></div>
     </section>
   </article>
+</div>
+</main>
 </div>
 
 <div id="sheet" class="sheet" hidden>
@@ -125,9 +136,9 @@
 <dialog id="edit-dialog"><form id="edit-dialog-form"></form></dialog>
 <script src="vendor/marked.umd.js"></script>
 <script src="vendor/purify.min.js"></script>
-<script src="vendor/editor.js?v=20261205-2"></script>
-<script src="editor-tools.js?v=20261205-2"></script>
-<script src="rich-editor.js?v=20261205-2"></script>
-<script src="app.js?v=20261205-2"></script>
+<script src="vendor/editor.js?v=20261205-3"></script>
+<script src="editor-tools.js?v=20261205-3"></script>
+<script src="rich-editor.js?v=20261205-3"></script>
+<script src="app.js?v=20261205-3"></script>
 </body>
 </html>
