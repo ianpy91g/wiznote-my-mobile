@@ -1,10 +1,10 @@
 'use strict';
 // 離線時也能打開 App。只處理這個網站自己的檔案，Google 的回應和權杖一律不經過快取。
-const CACHE = 'wiznote-my-shell-v20261205-3';
+const CACHE = 'wiznote-my-shell-v20261205-4';
 const SHELL = [
-  './', 'index.html', 'app.js?v=20261205-3', 'style.css?v=20261205-3', 'manifest.webmanifest',
-  'editor-tools.js?v=20261205-3', 'rich-editor.js?v=20261205-3', 'vendor/editor.js?v=20261205-3',
-  'vendor/editor.css?v=20261205-3', 'vendor/editor-dark.css?v=20261205-3',
+  './', 'index.html', 'app.js?v=20261205-4', 'style.css?v=20261205-4', 'manifest.webmanifest',
+  'editor-tools.js?v=20261205-4', 'rich-editor.js?v=20261205-4', 'vendor/editor.js?v=20261205-4',
+  'vendor/editor.css?v=20261205-4', 'vendor/editor-dark.css?v=20261205-4',
   'vendor/marked.umd.js', 'vendor/purify.min.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

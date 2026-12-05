@@ -10,9 +10,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src https://www.googleapis.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="vendor/editor.css?v=20261205-3">
-<link rel="stylesheet" href="vendor/editor-dark.css?v=20261205-3">
-<link rel="stylesheet" href="style.css?v=20261205-3">
+<link rel="stylesheet" href="vendor/editor.css?v=20261205-4">
+<link rel="stylesheet" href="vendor/editor-dark.css?v=20261205-4">
+<link rel="stylesheet" href="style.css?v=20261205-4">
 <title>WizNote My</title>
 </head>
 <body>
@@ -74,19 +74,23 @@
       <button id="edit-cancel" class="text-btn" type="button" hidden>取消</button>
       <button id="edit-save" class="text-btn primary" type="button" hidden>儲存</button>
     </div>
+    <p id="note-meta" class="muted"></p>
   </header>
   <div id="note-banner" class="banner" hidden></div>
+  <div id="edit-tools" hidden>
+    <div id="edit-toolbar" role="toolbar" aria-label="筆記編輯工具列"></div>
+    <p id="edit-hint" class="muted" hidden>選取文字後套用格式；左右滑動工具列可使用更多工具。</p>
+  </div>
+  <div id="note-scroll">
   <article>
-    <p id="note-meta" class="muted"></p>
     <div id="note-actions" class="actions"></div>
     <div id="note-body" class="content"></div>
-    <p id="edit-hint" class="muted" hidden>選取文字後套用格式；左右滑動工具列可使用更多工具。</p>
     <section id="edit-workspace" hidden>
-      <div id="edit-toolbar" role="toolbar" aria-label="筆記編輯工具列"></div>
       <div id="note-editor" aria-label="內文"></div>
       <div id="edit-count" class="muted"></div>
     </section>
   </article>
+  </div>
 </div>
 </main>
 </div>
@@ -136,9 +140,9 @@
 <dialog id="edit-dialog"><form id="edit-dialog-form"></form></dialog>
 <script src="vendor/marked.umd.js"></script>
 <script src="vendor/purify.min.js"></script>
-<script src="vendor/editor.js?v=20261205-3"></script>
-<script src="editor-tools.js?v=20261205-3"></script>
-<script src="rich-editor.js?v=20261205-3"></script>
-<script src="app.js?v=20261205-3"></script>
+<script src="vendor/editor.js?v=20261205-4"></script>
+<script src="editor-tools.js?v=20261205-4"></script>
+<script src="rich-editor.js?v=20261205-4"></script>
+<script src="app.js?v=20261205-4"></script>
 </body>
 </html>

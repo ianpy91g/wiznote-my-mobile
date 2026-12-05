@@ -57,10 +57,10 @@ const state = {
 const splitView = matchMedia('(min-width: 900px)');
 let wideMode = splitView.matches;
 let listObserver;
-const readingY = () => wideMode ? $('note-pane').scrollTop : scrollY;
-const readingHeight = () => wideMode ? $('note-pane').clientHeight : innerHeight;
-const readingContentHeight = () => wideMode ? $('note-pane').scrollHeight : document.documentElement.scrollHeight;
-const scrollReading = (top) => wideMode ? $('note-pane').scrollTo({ top }) : scrollTo({ top });
+const readingY = () => $('note-scroll').scrollTop;
+const readingHeight = () => $('note-scroll').clientHeight;
+const readingContentHeight = () => $('note-scroll').scrollHeight;
+const scrollReading = (top) => $('note-scroll').scrollTo({ top });
 const listY = () => wideMode ? $('list-scroll').scrollTop : scrollY;
 const scrollList = (top) => wideMode ? $('list-scroll').scrollTo({ top }) : scrollTo({ top });
 
@@ -963,8 +963,8 @@ function openToc() {
 // 畫面上方最接近的那一題
 function currentQuestion() {
   let cur = 0;
-  const offset = wideMode ? $('note-pane').getBoundingClientRect().top : 0;
-  state.questions.forEach((q, i) => { if (q.el.getBoundingClientRect().top < offset + 120) cur = i; });
+  const offset = $('note-scroll').getBoundingClientRect().top;
+  state.questions.forEach((q, i) => { if (q.el.getBoundingClientRect().top < offset + 60) cur = i; });
   return cur;
 }
 
@@ -1059,7 +1059,7 @@ function setEditMode(on) {
   for (const id of ['note-back', 'note-fav', 'note-edit', 'note-trash', 'note-body', 'note-actions']) $(id).hidden = on;
   // 自動產生的筆記（AI 對話）是唯讀的
   if (state.current?.r) $('note-edit').hidden = true;
-  for (const id of ['edit-cancel', 'edit-save', 'edit-workspace', 'edit-hint']) $(id).hidden = !on;
+  for (const id of ['edit-cancel', 'edit-save', 'edit-workspace', 'edit-tools', 'edit-hint']) $(id).hidden = !on;
   document.body.classList.toggle('editing-note', on);
   $('note-toc').hidden = on || (state.questions || []).length < 2;
   updateJump();
@@ -1079,6 +1079,7 @@ async function startEdit() {
     setEditMode(true);
     $('edit-save').disabled = true;
     $('edit-workspace').inert = true;
+    $('edit-tools').inert = true;
     await MobileRichEditor.begin(text, saved, {
       imageBlob, onError: (message) => toast(message, 6000),
       tableDialog: () => editDialog('插入表格', [
@@ -1109,6 +1110,7 @@ async function startEdit() {
       $('note-edit').disabled = false;
       $('edit-save').disabled = false;
       $('edit-workspace').inert = false;
+      $('edit-tools').inert = false;
     }
   }
 }
@@ -1238,7 +1240,7 @@ function bindEvents() {
     posTimer = setTimeout(savePosition, 400);
   };
   addEventListener('scroll', rememberPosition, { passive: true });
-  $('note-pane').addEventListener('scroll', rememberPosition, { passive: true });
+  $('note-scroll').addEventListener('scroll', rememberPosition, { passive: true });
   addEventListener('resize', updateJump);
   // App 切到背景時也記一下
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });

@@ -19,6 +19,12 @@ h1, h2 { margin: 0; }
 #site-header .tab { min-height: 34px; border-radius: 6px; padding: 0 12px; font-size: 14px; }
 #settings { margin-left: auto; }
 #workspace { min-width: 0; }
+#note-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#note-view { display: flex; flex-direction: column; flex: 1; height: 100%; min-height: 0; overflow: hidden; }
+#note-view > .bar { position: static; flex: none; }
+#note-view #note-meta { margin: 2px 0 4px; font-size: 13px; }
+#note-banner, #edit-tools { flex: none; }
+#note-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #pane-resizer { display: none; }
 #note-empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px; text-align: center; color: var(--muted); }
 #note-empty svg { width: 64px; height: 64px; fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .55; }
@@ -28,6 +34,9 @@ h1, h2 { margin: 0; }
 :root[data-theme="night"] { --selected: #3a321a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --selected: #3a321a; } }
 @media (max-width: 899px) {
+  body.reading-note { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  .reading-note #workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .reading-note #note-pane { flex: 1; }
   #site-header .site-brand { flex: 1; }
   #site-header .tabs { order: 2; flex-basis: 100%; width: 100%; }
 }
@@ -56,8 +65,7 @@ h1, h2 { margin: 0; }
   #pane-resizer:hover, #pane-resizer:focus-visible, .resizing-panes #pane-resizer { background: var(--accent-soft); outline: none; }
   #pane-resizer:hover::after, #pane-resizer:focus-visible::after { background: var(--accent); }
   .resizing-panes { cursor: col-resize; user-select: none; }
-  #note-pane { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  #note-view { min-height: 100%; }
+  #note-pane { min-width: 0; min-height: 0; overflow: hidden; }
   #note-view > .bar { padding: 6px 20px; background: var(--bg); }
   #note-view .bar-row { min-height: 44px; gap: 10px; }
   #note-title { font-size: 20px; font-weight: 600; }
@@ -68,7 +76,6 @@ h1, h2 { margin: 0; }
   #note-trash { color: #dc2626; }
   #note-view article { max-width: 1100px; margin: 0; padding: 18px 36px 64px; }
   #note-meta { margin-bottom: 20px; font-size: 13px; }
-  #edit-toolbar { top: 56px; }
   #jump { bottom: 28px; }
   .sheet { align-items: center; justify-content: center; }
   .sheet-box { max-width: 520px; max-height: 85vh; overflow-y: auto; border-radius: 12px; }
@@ -121,7 +128,7 @@ button.wide { display: block; width: calc(100% - 32px); margin: 8px 16px; }
 #note-edit { font-size: 22px; }
 #note-toc { font-size: 22px; }
 /* 跳到某一題時不要被固定的標題列蓋住 */
-.content .turn-q { scroll-margin-top: calc(72px + env(safe-area-inset-top)); }
+.content .turn-q { scroll-margin-top: 12px; }
 
 #jump { position: fixed; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 15; display: flex; flex-direction: column; gap: 8px; }
 #jump button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 22px; border: 1px solid var(--line); background: var(--bar); color: var(--text); font-size: 20px; opacity: .88; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
@@ -137,9 +144,9 @@ button.wide { display: block; width: calc(100% - 32px); margin: 8px 16px; }
 .toc-w { color: var(--muted); font-size: 12px; }
 #note-edit:disabled { opacity: .35; }
 .text-btn { flex: none; min-height: 38px; padding: 0 14px; font-size: 15px; }
-#edit-hint { margin: 0 0 8px; }
+#edit-hint { margin: 0; padding: 3px 12px 6px; background: var(--bar); }
 #edit-workspace { min-width: 0; }
-#edit-toolbar { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 6; display: flex; align-items: center; overflow-x: auto; max-width: 100%; padding: 5px 0; border-block: 1px solid var(--line); background: var(--bar); -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+#edit-toolbar { position: static; display: flex; align-items: center; overflow-x: auto; max-width: 100%; padding: 5px 8px; border-block: 1px solid var(--line); background: var(--bar); -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .format-group { display: flex; align-items: center; flex: none; gap: 2px; padding: 0 5px; border-right: 1px solid var(--line); }
 .format-group:last-of-type { border-right: 0; }
 .format-group button { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; min-height: 44px; padding: 7px; border: 1px solid transparent; border-radius: 6px; background: transparent; }
@@ -163,7 +170,7 @@ button.wide { display: block; width: calc(100% - 32px); margin: 8px 16px; }
 #note-editor :is(img, table) { max-width: 100%; }
 #note-editor .toastui-editor-contents pre { background: var(--code); }
 #edit-count { border-top: 1px solid var(--line); padding: 6px 0; }
-.editing-note #note-meta, .editing-note #note-banner { display: none; }
+.editing-note #note-banner { display: none; }
 :is(.content, #note-editor .toastui-editor-contents) mark { background: #fef08a; color: #332d16; border-radius: 2px; }
 :is(.content, #note-editor .toastui-editor-contents) u { text-underline-offset: .2em; }
 body.boldc :is(.content, #note-editor .toastui-editor-contents) :is(span[style*="color"], mark) strong { color: inherit; }
@@ -232,6 +239,11 @@ body:not(.bubble) .content .turn-user { border-top: 1px solid var(--line); paddi
 .sheet-box p { margin: 6px 16px; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30; padding: 10px 14px; border-radius: 10px; background: #1f2937; color: #fff; font-size: 14px; text-align: center; }
 @media (min-width: 900px) {
+  .wide-layout #edit-toolbar { padding: 4px 12px; }
+  .wide-layout #edit-toolbar button { width: 28px; min-height: 30px; padding: 4px; }
+  .wide-layout #edit-toolbar :is([data-tool="red"], [data-tool="highlight"]) { width: 40px; }
+  .wide-layout #format-heading { min-height: 30px; width: 106px; font-size: 14px; }
+  .wide-layout #edit-hint { display: none; }
   .wide-layout .sortbar { padding: 7px 10px; }
   .wide-layout .row .t { font-weight: 500; -webkit-line-clamp: 1; }
   .wide-layout .sheet { align-items: center; justify-content: center; }
