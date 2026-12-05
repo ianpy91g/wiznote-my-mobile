@@ -76,7 +76,41 @@ button.wide { display: block; width: calc(100% - 32px); margin: 8px 16px; }
 #note-edit:disabled { opacity: .35; }
 .text-btn { flex: none; min-height: 38px; padding: 0 14px; font-size: 15px; }
 #edit-hint { margin: 0 0 8px; }
-#note-editor { display: block; width: 100%; min-height: 60vh; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif; resize: none; overflow: hidden; }
+#edit-workspace { min-width: 0; }
+#edit-toolbar { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 6; display: flex; align-items: center; overflow-x: auto; max-width: 100%; padding: 5px 0; border-block: 1px solid var(--line); background: var(--bar); -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.format-group { display: flex; align-items: center; flex: none; gap: 2px; padding: 0 5px; border-right: 1px solid var(--line); }
+.format-group:last-of-type { border-right: 0; }
+.format-group button { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; min-height: 44px; padding: 7px; border: 1px solid transparent; border-radius: 6px; background: transparent; }
+.format-group button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.format-group button:disabled { opacity: .35; }
+.format-group svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.format-group [data-tool="red"], .format-group [data-tool="highlight"] { width: 48px; padding: 0; font-size: 14px; font-weight: 700; }
+.format-group [data-tool="red"] { color: #c93b2b; }
+.format-group [data-tool="highlight"] { text-decoration: underline 4px #e4c64a; text-underline-offset: 3px; }
+#format-heading { width: 116px; min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 16px; }
+#note-editor { width: 100%; min-height: 50vh; }
+#note-editor .toastui-editor-defaultUI { border: 0; font-family: inherit; }
+#note-editor .toastui-editor-defaultUI-toolbar { display: none; }
+#note-editor .toastui-editor-ww-container { background: var(--bg); }
+#note-editor .toastui-editor-contents { color: var(--text); font: 17px/1.8 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif; overflow-wrap: anywhere; }
+#note-editor .toastui-editor-defaultUI .ProseMirror { padding: 16px 4px 80px; min-height: 50vh; }
+#note-editor .toastui-editor-contents :is(p, li, td, th) { color: var(--text); }
+#note-editor .toastui-editor-contents :is(th, td) { border-color: var(--line); }
+#note-editor .toastui-editor-contents th { background: var(--bar); }
+#note-editor .toastui-editor-contents :is(h1, h2, h3, h4) { color: var(--h); border-color: var(--line); }
+#note-editor :is(img, table) { max-width: 100%; }
+#note-editor .toastui-editor-contents pre { background: var(--code); }
+#edit-count { border-top: 1px solid var(--line); padding: 6px 0; }
+.editing-note #note-meta, .editing-note #note-banner { display: none; }
+:is(.content, #note-editor .toastui-editor-contents) mark { background: #fef08a; color: #332d16; border-radius: 2px; }
+:is(.content, #note-editor .toastui-editor-contents) u { text-underline-offset: .2em; }
+body.boldc :is(.content, #note-editor .toastui-editor-contents) :is(span[style*="color"], mark) strong { color: inherit; }
+#edit-dialog { width: min(420px, calc(100vw - 32px)); max-height: 80dvh; border: 1px solid var(--line); border-radius: 14px; padding: 20px; background: var(--bg); color: var(--text); }
+#edit-dialog::backdrop { background: rgba(0,0,0,.4); }
+#edit-dialog h2 { margin: 0 0 12px; font-size: 20px; }
+#edit-dialog label { display: block; margin-top: 12px; font-size: 16px; }
+#edit-dialog input { display: block; width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); font-size: 16px; }
+.edit-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 #sentinel { height: 1px; }
 .empty { padding: 40px 24px; color: var(--muted); text-align: center; }
 

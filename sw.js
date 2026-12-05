@@ -1,8 +1,10 @@
 'use strict';
 // 離線時也能打開 App。只處理這個網站自己的檔案，Google 的回應和權杖一律不經過快取。
-const CACHE = 'wiznote-my-shell';
+const CACHE = 'wiznote-my-shell-v20261205-1';
 const SHELL = [
-  './', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
+  './', 'index.html', 'app.js?v=20261205-1', 'style.css?v=20261205-1', 'manifest.webmanifest',
+  'editor-tools.js?v=20261205-1', 'rich-editor.js?v=20261205-1', 'vendor/editor.js?v=20261205-1',
+  'vendor/editor.css?v=20261205-1', 'vendor/editor-dark.css?v=20261205-1',
   'vendor/marked.umd.js', 'vendor/purify.min.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
@@ -11,7 +13,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('wiznote-my-shell') && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 // 有網路就拿最新版並更新快取，沒網路才用快取，所以改版不必換快取名稱

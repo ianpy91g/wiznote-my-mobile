@@ -7,10 +7,12 @@
 <meta name="apple-mobile-web-app-title" content="WizNote My">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; connect-src https://www.googleapis.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src https://www.googleapis.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="vendor/editor.css?v=20261205-1">
+<link rel="stylesheet" href="vendor/editor-dark.css?v=20261205-1">
+<link rel="stylesheet" href="style.css?v=20261205-1">
 <title>WizNote My</title>
 </head>
 <body>
@@ -69,8 +71,12 @@
     <p id="note-meta" class="muted"></p>
     <div id="note-actions" class="actions"></div>
     <div id="note-body" class="content"></div>
-    <p id="edit-hint" class="muted" hidden>直接修改文字即可。<code>![image](…)</code> 這類行是圖片，刪掉圖片就不見了。</p>
-    <textarea id="note-editor" aria-label="內文" spellcheck="false" autocapitalize="off" hidden></textarea>
+    <p id="edit-hint" class="muted" hidden>選取文字後套用格式；左右滑動工具列可使用更多工具。</p>
+    <section id="edit-workspace" hidden>
+      <div id="edit-toolbar" role="toolbar" aria-label="筆記編輯工具列"></div>
+      <div id="note-editor" aria-label="內文"></div>
+      <div id="edit-count" class="muted"></div>
+    </section>
   </article>
 </div>
 
@@ -116,8 +122,12 @@
 </div>
 
 <div id="toast" hidden></div>
+<dialog id="edit-dialog"><form id="edit-dialog-form"></form></dialog>
 <script src="vendor/marked.umd.js"></script>
 <script src="vendor/purify.min.js"></script>
-<script src="app.js"></script>
+<script src="vendor/editor.js?v=20261205-1"></script>
+<script src="editor-tools.js?v=20261205-1"></script>
+<script src="rich-editor.js?v=20261205-1"></script>
+<script src="app.js?v=20261205-1"></script>
 </body>
 </html>

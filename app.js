@@ -1,5 +1,5 @@
 'use strict';
-/* global marked, DOMPurify */
+/* global marked, DOMPurify, MobileRichEditor */
 // WizNote My 手機版：閱讀為主。筆記本身只下載不修改。
 // 筆記清單來自電腦版上傳的索引；內文和圖片點開時才下載，看過的存在手機上。
 // 加入最愛、刪除和修改內文不直接改筆記，而是在手機索引資料夾留一個請求檔，由電腦版用原本的功能執行，
@@ -258,9 +258,11 @@ function setNotes(notes) {
 
 // ---- 手機留給電腦的請求 ----
 
-const savePending = () => kvSet('pending', state.pending);
+const savePending = () => store('readwrite', (s) => s.put(state.pending, 'pending'));
 
 async function queueRequest(action, id, extra = {}) {
+  const previous = state.pending;
+  state.pending = [...state.pending];
   // 還沒送出的同一篇最愛切換或修改直接換掉，不必送兩次。
   // 換掉的修改電腦從沒看過，所以沿用它的起點，電腦才比對得到。
   const old = action !== 'trash' && state.pending.find((p) => !p.sent && p.action === action && p.id === id);
@@ -272,7 +274,7 @@ async function queueRequest(action, id, extra = {}) {
     name: `${REQUEST_PREFIX}${Date.now()}-${crypto.randomUUID().slice(0, 8)}.json`,
     action, id, ...extra, at: new Date().toISOString(), sent: 0,
   });
-  await savePending();
+  try { await savePending(); } catch (e) { state.pending = previous; throw e; }
   setNotes(state.raw);
   renderHome();
   sendPending();
@@ -324,7 +326,7 @@ function pendingBody(id) {
   return undefined;
 }
 
-const snippet = (body) => body.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#>*_`|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+const snippet = (body) => body.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<\/?(?:u|span|mark)\b[^>]*>/gi, '').replace(/[#>*_`|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
 
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -607,10 +609,10 @@ const safeDecode = (s) => {
 
 // 內容來自網頁剪藏，一律先消毒；禁止表單、樣式和內嵌頁面
 function renderMarkup(html) {
-  const clean = DOMPurify.sanitize(html, {
+  const clean = DOMPurify.sanitize(MobileRichEditor.sanitize(html), {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'video', 'audio', 'source'],
-    FORBID_ATTR: ['style', 'class', 'id', 'width', 'height', 'srcset'],
+    FORBID_ATTR: ['class', 'id', 'width', 'height', 'srcset'],
   });
   const body = $('note-body');
   body.innerHTML = clean;
@@ -935,19 +937,40 @@ async function trashCurrentNote() {
 
 // ---- 修改內文 ----
 
-const editDirty = () => !!state.editing && $('note-editor').value !== state.editing.initial;
+const editDirty = () => !!state.editing && MobileRichEditor.dirty();
 
-function fitEditor() {
-  const ta = $('note-editor');
-  ta.style.height = 'auto';
-  ta.style.height = `${ta.scrollHeight + 4}px`;
+function editDialog(title, fields, collect) {
+  return new Promise((resolve) => {
+    const dialog = $('edit-dialog');
+    const form = $('edit-dialog-form');
+    form.replaceChildren(el('h2', { textContent: title }));
+    const inputs = {};
+    for (const field of fields) {
+      const input = el('input', { ...field, id: field.id });
+      inputs[field.id] = input;
+      form.append(el('label', { htmlFor: field.id, textContent: field.label }), input);
+      input.oninput = () => input.setCustomValidity('');
+    }
+    let result = null;
+    form.append(el('div', { className: 'edit-dialog-actions' },
+      el('button', { type: 'button', textContent: '取消', onclick: () => dialog.close() }),
+      el('button', { type: 'submit', className: 'primary', textContent: '插入' })));
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      result = collect(inputs);
+      if (result) dialog.close();
+    };
+    dialog.onclose = () => resolve(result);
+    dialog.showModal();
+  });
 }
 
 function setEditMode(on) {
   for (const id of ['note-back', 'note-fav', 'note-edit', 'note-trash', 'note-body', 'note-actions']) $(id).hidden = on;
   // 自動產生的筆記（AI 對話）是唯讀的
   if (state.current?.r) $('note-edit').hidden = true;
-  for (const id of ['edit-cancel', 'edit-save', 'note-editor', 'edit-hint']) $(id).hidden = !on;
+  for (const id of ['edit-cancel', 'edit-save', 'edit-workspace', 'edit-hint']) $(id).hidden = !on;
+  document.body.classList.toggle('editing-note', on);
   $('note-toc').hidden = on || (state.questions || []).length < 2;
   updateJump();
 }
@@ -955,20 +978,42 @@ function setEditMode(on) {
 async function startEdit() {
   const n = state.current;
   const saved = state.currentSaved;
-  if (!n || !saved) return;
+  if (!n || !saved || n.r || state.editing) return;
   const text = noteBody(n, saved);
-  const ta = $('note-editor');
-  ta.value = text;
-  state.editing = { id: n.id, initial: ta.value, base: await sha256(text) };
-  setEditMode(true);
-  fitEditor();
-  scrollTo(0, 0);
+  $('note-edit').disabled = true;
+  try {
+    state.editing = { id: n.id, base: await sha256(text) };
+    setEditMode(true);
+    await MobileRichEditor.begin(text, saved, {
+      imageBlob, onError: (message) => toast(message, 6000),
+      tableDialog: () => editDialog('插入表格', [
+        { id: 'edit-table-rows', label: '列數（含標題列）', type: 'number', min: '2', max: '30', value: '3', required: true },
+        { id: 'edit-table-cols', label: '欄數', type: 'number', min: '1', max: '12', value: '3', required: true },
+      ], (i) => ({ rowCount: Number(i['edit-table-rows'].value), columnCount: Number(i['edit-table-cols'].value) })),
+      linkDialog: (selected) => editDialog('插入連結', [
+        { id: 'edit-link-url', label: '網址', placeholder: 'https://example.com', required: true },
+        { id: 'edit-link-text', label: '顯示文字', value: selected, placeholder: '留空時顯示網址' },
+      ], (i) => {
+        const input = i['edit-link-url'];
+        let value = input.value.trim();
+        if (!/^[a-z][a-z\d+.-]*:/i.test(value)) value = `https://${value}`;
+        try {
+          if (!['https:', 'http:', 'mailto:', 'tel:'].includes(new URL(value).protocol)) throw new Error();
+          return { linkUrl: value, linkText: i['edit-link-text'].value.trim() || value };
+        } catch {
+          input.setCustomValidity('請輸入有效的網址'); input.reportValidity(); return null;
+        }
+      }),
+    });
+    scrollTo(0, 0);
+  } catch (e) { exitEdit(); toast(`無法開啟編輯：${e.message}`, 6000); }
+  finally { $('note-edit').disabled = false; }
 }
 
 function exitEdit() {
   if (!state.editing) return;
   state.editing = null;
-  $('note-editor').value = '';
+  MobileRichEditor.release();
   setEditMode(false);
 }
 
@@ -979,14 +1024,21 @@ function cancelEdit() {
 
 async function saveEdit() {
   const e = state.editing;
-  if (!e) return;
-  const changed = editDirty();
-  // 電腦存檔時也會拿掉開頭的空行，兩邊才算同一份內文
-  if (changed) await queueRequest('edit', e.id, { body: $('note-editor').value.replace(/^\s*\n/, ''), base: e.base });
-  exitEdit();
-  const n = state.byId.get(e.id);
-  if (n && state.current?.id === e.id) await showNote(n);
-  if (changed) toast('已儲存，電腦同步後也會更新');
+  if (!e || e.saving) return;
+  e.saving = true;
+  $('edit-save').disabled = true; $('edit-cancel').disabled = true;
+  try {
+    await MobileRichEditor.ready();
+    if (state.editing !== e) return;
+    const changed = editDirty();
+    // 電腦存檔時也會拿掉開頭的空行，兩邊才算同一份內文。
+    if (changed) await queueRequest('edit', e.id, { body: MobileRichEditor.markdown().replace(/^\s*\n/, ''), base: e.base });
+    exitEdit();
+    const n = state.byId.get(e.id);
+    if (n && state.current?.id === e.id) await showNote(n);
+    if (changed) toast('已儲存，電腦同步後也會更新');
+  } catch (error) { toast(`儲存失敗，內容仍保留：${error.message}`, 6000); }
+  finally { e.saving = false; $('edit-save').disabled = false; $('edit-cancel').disabled = false; }
 }
 
 function openNote(id) {
@@ -1076,7 +1128,6 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
   $('edit-cancel').onclick = cancelEdit;
   $('edit-save').onclick = saveEdit;
-  $('note-editor').addEventListener('input', fitEditor);
   window.addEventListener('beforeunload', (e) => { if (editDirty()) e.preventDefault(); });
   $('folder-back').onclick = () => history.back();
   $('settings').onclick = openSheet;
