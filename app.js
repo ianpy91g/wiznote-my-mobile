@@ -790,7 +790,8 @@ async function showNote(n) {
   }
   state.currentSaved = saved;
   $('note-edit').disabled = false;
-  renderMarkup(marked.parse(noteBody(n, saved), { gfm: true }));
+  // 筆記的單次 Enter 也要分行，閱讀時才會和輸入的內容一致。
+  renderMarkup(marked.parse(noteBody(n, saved), { gfm: true, breaks: true }));
   renderActions(n, saved);
   renderNav(findQuestions());
   const restored = restorePosition(n.id);
